@@ -19,19 +19,25 @@ def is_valid_hash(password, hashed):
 
 
 # ---- SQL: create, read, update, delete -------------------------------------
+def add_user(conn, username,password_hash,two_factor_secret,security_question,security_answer_hash,role="user"):
+    "Insert a new user into the database"
 
-def add_user(conn, username, password_hash, role="user"):
-    """INSERT one user. Raises sqlite3.IntegrityError if the username is taken."""
     cur = conn.cursor()
-    cur.execute(
-        "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
-        (username, password_hash, role),
+
+
+    cur.execute("""
+    INSERT INTO users (username,password_hash, role, two_factor_secret,two_factor_enabled,security_question,security_answer_hash)
+    VALUES (?,?,?,?,1,?,?)""",
+    (username, password_hash, role, two_factor_secret,security_question, security_answer_hash)
     )
+
     conn.commit()
 
 
+
+
 def get_user(conn, username):
-    """SELECT one user: (id, username, password_hash, role), or None."""
+    """SELECT one user: (id, username, password_hash, role,two_factor_secret,two_factor_enabled), or None."""
     cur = conn.cursor()
     cur.execute("SELECT * FROM users WHERE username = ?", (username,))
     return cur.fetchone()
@@ -60,18 +66,34 @@ def delete_user(conn, username):
 
 # ---- register and log in (Week 9, now using the database) --------------------
 
-def register_user(conn, username, password):
+def register_user(conn, username, password, two_factor_secret,security_question, security_answer):
     """Add a new user. Returns (True or False, a message)."""
     username = username.strip()
+    security_question=security_question.strip()
+    security_answer=security_answer.strip().lower()
     if username == "":
         return False, "Username cannot be empty."
     if len(password) < 8:
         return False, "Password must be at least 8 characters."
+
+    if security_question == "":
+        return False , "Security question cannot be empty"
+
+    if security_answer == "":
+        return False , "Security answer cannot be empty"
+
+    security_answer_hash = bcrypt.hashpw(
+        security_answer.encode(),
+        bcrypt.gensalt()
+    )
+    
+    
     try:
-        add_user(conn, username, generate_hash(password))
+        add_user(conn, username, generate_hash(password),two_factor_secret,security_question,security_answer_hash)
     except sqlite3.IntegrityError:          # the UNIQUE rule on username
         return False, "That username is already taken."
     return True, "Registered. You can log in now."
+
 
 
 def login_user(conn, username, password):
@@ -94,3 +116,50 @@ def migrate_users_file(conn, path):
                 add_user(conn, name, password_hash)
                 added += 1
     return added
+
+
+def get_security_question(conn,username):
+    """Retrieve security question from database"""
+    cur=conn.cursor()
+    cur.execute("""
+        SELECT security_question
+        FROM users
+        WHERE username = ?
+    """,(username.strip(),))
+
+
+    result=cur.fetchone()
+
+    if result:
+        return result[0]
+
+    return None
+
+
+def verify_security_answer(conn,username,answer):
+    """Verify answer entered with hashes answer"""
+    cur=conn.cursor()
+
+    cur.execute("""
+        SELECT security_answer_hash FROM users WHERE username = ?""",(username.strip(),))
+
+    result= cur.fetchone()
+
+    if result is None or result[0]is None:
+        return False
+
+    return bcrypt.checkpw(answer.strip().lower().encode(),result[0])
+
+
+
+def reset_password(conn,username,new_password):
+    """"If security asnwer is correct, password is allowed to be reset"""
+    password_hash=generate_hash(new_password)
+
+    cur=conn.cursor()
+
+    cur.execute("""
+    UPDATE users SET password_hash = ? WHERE username = ?""",(password_hash,username))
+
+    conn.commit()
+
