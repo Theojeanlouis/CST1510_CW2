@@ -17,7 +17,7 @@ def find_api_key():
     if key:
         return key
     try:
-        return st.secrets.get["AI_API_KEY"]
+        return st.secrets.get("AI_API_KEY")
     except Exception:         
         return None
 
