@@ -23,7 +23,8 @@ def get_data(url, params):
     try:
         response = requests.get(url, params=params, timeout=15)
         response.raise_for_status()          # turns 404, 500 ... into an error
-        return response.json()
+        return response.json() #convert API response in JSON
+    
     except requests.RequestException as error:
         print("Could not get the data:", error)
         return None
@@ -31,8 +32,8 @@ def get_data(url, params):
 
 def make_table(data, records_key):
     """Turn the JSON reply into a pandas table."""
-    records = data[records_key] if records_key else data
-    return pd.json_normalize(records, sep="_")      # nested {"a": {"b": 1}} becomes column a_b
+    records = data[records_key] if records_key else data # extract list of records from specified key
+    return pd.json_normalize(records, sep="_")  # convert JSON data in pandas dataframe   
 
 
 def tidy_data(df):
@@ -46,15 +47,15 @@ def tidy_data(df):
 
 def save_data(df, path):
     """Save the table as a CSV file."""
-    path.parent.mkdir(exist_ok=True)
-    df.to_csv(path, index=False)
+    path.parent.mkdir(exist_ok=True) # create destination folder if it does not exist
+    df.to_csv(path, index=False) 
     print(f"Saved {len(df)} rows to {path}")
 
 
 if __name__ == "__main__":
-    data = get_data(URL, PARAMS)
+    data = get_data(URL, PARAMS) #retrive data from API
     if data is not None:
-        table = make_table(data, RECORDS_KEY)
+        table = make_table(data, RECORDS_KEY) # convert JSON response into DataFrame
         table = tidy_data(table)
         print(table.head())
         save_data(table, RAW_FILE)

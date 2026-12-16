@@ -12,22 +12,24 @@ def create_user_table(conn):
             security_question TEXT,
             security_answer_hash TEXT
         )
-    """)
-    cur.execute("PRAGMA table_info(users)")
+    """) #create the users table of it does not already exists
+
+    cur.execute("PRAGMA table_info(users)") #retrieve info about columns in users table
+
     columns = [column[1] for column in cur.fetchall()]
 
     if "two_factor_secret" not in columns:
-        cur.execute("ALTER TABLE users ADD COLUMN two_factor_secret TEXT")
+        cur.execute("ALTER TABLE users ADD COLUMN two_factor_secret TEXT") #checking whether two_facor authentication secret exists and adding it if it doesnt.
 
     if "two_factor_enabled" not in columns:
         cur.execute("""
             ALTER TABLE users
             ADD COLUMN two_factor_enabled INTEGER DEFAULT 0
-        """)
+        """) 
 
 
     if "security_question" not in columns:
-        cur.execute("ALTER TABLE users ADD COLUMN security_question TEXT")
+        cur.execute("ALTER TABLE users ADD COLUMN security_question TEXT") 
 
 
     if "security_answer_hash" not in columns:

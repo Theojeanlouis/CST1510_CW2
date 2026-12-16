@@ -5,7 +5,7 @@ TABLE = "records"
 
 def load_csv(conn, csv_path):
     """Copy a CSV file into the records table (replacing what was there). Returns the number of rows."""
-    df = pd.read_csv(csv_path)
+    df = pd.read_csv(csv_path) 
     df.to_sql(TABLE, conn, if_exists="replace", index=False)
     return len(df)
 
@@ -13,29 +13,30 @@ def load_csv(conn, csv_path):
 def get_columns(conn):
     """The column names of the records table."""
     cur = conn.cursor()
-    cur.execute(f"SELECT * FROM {TABLE} LIMIT 0")
-    return [column[0] for column in cur.description]
+    cur.execute(f"SELECT * FROM {TABLE} LIMIT 0") #selecting all columns from database
+    return [column[0] for column in cur.description] #returns thc column names
 
 
 def get_all_records(conn):
-    """Every row, as a table, with a row_id column at the front."""
+    """Return every row as a DataFrame, with a row_id column at the front."""
     return pd.read_sql(f"SELECT rowid AS row_id, * FROM {TABLE}", conn)
 
 
 def count_records(conn):
+    """returns total number of records in the table"""
     cur = conn.cursor()
     cur.execute(f"SELECT COUNT(*) FROM {TABLE}")
     return cur.fetchone()[0]
 
 
 def _check_column(conn, column):
-    """A ? can protect a value but not a column NAME, so names are checked against the real list."""
+    """Checks whether the requested column exists in the database """
     if column not in get_columns(conn):
         raise ValueError(f"Unknown column: {column}")
 
 
 def search_records(conn, column, text):
-    """Rows where a column contains some text."""
+    """returns rows where athe selected column contains the specified text."""
     _check_column(conn, column)
     sql = f"SELECT rowid AS row_id, * FROM {TABLE} WHERE {column} LIKE ?"
     return pd.read_sql(sql, conn, params=(f"%{text}%",))
@@ -44,9 +45,12 @@ def search_records(conn, column, text):
 def add_record(conn, values):
     """INSERT one row. 'values' is a dictionary {column: value}."""
     for column in values:
-        _check_column(conn, column)
-    names = ", ".join(values)
-    marks = ", ".join("?" for _ in values)
+        _check_column(conn, column) #check thet column names exist in the database
+        
+    names = ", ".join(values) #join column name into a comma sperated string
+
+    marks = ", ".join("?" for _ in values) #generate on placeholder for each value
+
     cur = conn.cursor()
     cur.execute(f"INSERT INTO {TABLE} ({names}) VALUES ({marks})", tuple(values.values()))
     conn.commit()
@@ -66,4 +70,4 @@ def delete_record(conn, row_id):
     cur = conn.cursor()
     cur.execute(f"DELETE FROM {TABLE} WHERE rowid = ?", (row_id,))
     conn.commit()
-    return cur.rowcount
+    return cur.rowcount  
