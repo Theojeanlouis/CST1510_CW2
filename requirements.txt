@@ -6,3 +6,4 @@ openai
 pytest
 pyotp
 qrcode[pil]
+matplotlib
