@@ -1,5 +1,7 @@
 import streamlit as st
 
+from app_model.records import count_records
+from fetch_data import fetch_and_store_data
 from app_model.db import connect_database
 from app_model.schema import create_user_table
 from app_model.session import init_session, log_in, log_out
@@ -52,6 +54,26 @@ if "recovery_verified" not in st.session_state:
 
 conn = connect_database()
 create_user_table(conn)
+
+# Check whether the records table exists
+cur = conn.cursor()
+cur.execute(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name='records'"
+)
+
+records_table_exists = cur.fetchone() is not None
+
+# Retrieve data from the API if the database is empty
+if not records_table_exists or count_records(conn) == 0:
+
+    with st.spinner("Retrieving COVID-19 data..."):
+        total = fetch_and_store_data(conn)
+
+    if total > 0:
+        st.success(f"Successfully retrieved {total} records.")
+    else:
+        st.error("Unable to retrieve COVID-19 data. Please try again later.")
+
 
 st.title("CST1510 InsightHub")
 

@@ -45,6 +45,21 @@ def tidy_data(df):
     return df
 
 
+def fetch_and_store_data(conn):
+    """Retrieve COVID-19 data from the API and store it in SQLite."""
+
+    data = get_data(URL, PARAMS)
+
+    if data is None:
+        return 0
+
+    table = make_table(data, RECORDS_KEY)
+    table = tidy_data(table)
+
+    table.to_sql("records", conn, if_exists="replace", index=False)
+
+    return len(table)
+
 def save_data(df, path):
     """Save the table as a CSV file."""
     path.parent.mkdir(exist_ok=True) # create destination folder if it does not exist
